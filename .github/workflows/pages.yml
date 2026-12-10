@@ -1,0 +1,73 @@
+name: Build and deploy Alpine Web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this project
+        uses: actions/checkout@v4
+
+      - name: Checkout v86_64 emulator source
+        uses: actions/checkout@v4
+        with:
+          repository: portlandhodl/v86_64
+          ref: master
+          path: .upstream-v86_64
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install Rust and WebAssembly target
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add wasm32-unknown-unknown
+
+      - name: Build real x86_64 emulator
+        working-directory: .upstream-v86_64
+        run: make all build/v86-fallback.wasm
+
+      - name: Assemble Alpine Linux site
+        working-directory: .upstream-v86_64
+        env:
+          V86_SITE_URL: https://uplolade.github.io/alp-web/
+          V86_CATALOGUE_URL: ""
+        run: |
+          node pages/build.mjs --out ../_site --catalogue ""
+          cp ../README.md ../_site/PROJECT-README.md
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
