@@ -21,6 +21,12 @@ jobs:
       - name: Checkout project and vendored emulator
         uses: actions/checkout@v4
 
+      - name: Ensure emulator source is present
+        run: |
+          if [ ! -f vendor/v86_64/Makefile ]; then
+            git clone --depth 1 https://github.com/portlandhodl/v86_64.git vendor/v86_64
+          fi
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
