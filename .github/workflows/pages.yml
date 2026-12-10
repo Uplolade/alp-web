@@ -4,8 +4,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  schedule:
-    - cron: "23 4 * * 1"
 
 permissions:
   contents: read
@@ -20,15 +18,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout this project
+      - name: Checkout project and vendored emulator
         uses: actions/checkout@v4
-
-      - name: Checkout v86_64 emulator source
-        uses: actions/checkout@v4
-        with:
-          repository: portlandhodl/v86_64
-          ref: master
-          path: .upstream-v86_64
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -41,17 +32,17 @@ jobs:
           rustup target add wasm32-unknown-unknown
 
       - name: Build real x86_64 emulator
-        working-directory: .upstream-v86_64
+        working-directory: vendor/v86_64
         run: make all build/v86-fallback.wasm
 
       - name: Assemble Alpine Linux site
-        working-directory: .upstream-v86_64
+        working-directory: vendor/v86_64
         env:
           V86_SITE_URL: https://uplolade.github.io/alp-web/
           V86_CATALOGUE_URL: ""
         run: |
-          node pages/build.mjs --out ../_site --catalogue ""
-          cp ../README.md ../_site/PROJECT-README.md
+          node pages/build.mjs --out ../../_site --catalogue ""
+          cp ../../README.md ../../_site/PROJECT-README.md
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
